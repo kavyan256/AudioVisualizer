@@ -3,6 +3,43 @@
 #include <GLFW/glfw3native.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
+#include <thread>
+#include <atomic>
+#include <iostream>
+
+std::atomic<bool> running(true);
+std::atomic<float> audioData(0);
+
+void audioThread() {
+    while (running) {
+        // Simulate audio processing
+        audioData = audioData + 0.1f;
+        if (audioData > 100) audioData = 0;
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+}
+
+void renderThread(GLFWwindow* window) {
+    glfwMakeContextCurrent(window);
+    float angle = 0;
+    
+    while (!glfwWindowShouldClose(window) && running) {
+        glClear(GL_COLOR_BUFFER_BIT);
+        
+        glLoadIdentity();
+        glRotatef(angle, 0, 0, 1);
+        
+        glBegin(GL_TRIANGLES);
+        glColor3f(1, 0, 0); glVertex2f(0, 0.5);
+        glColor3f(0, 1, 0); glVertex2f(-0.5, -0.5);
+        glColor3f(0, 0, 1); glVertex2f(0.5, -0.5);
+        glEnd();
+        
+        angle += 1;
+        
+        glfwSwapBuffers(window);
+    }
+}
 
 int main() {
     glfwInit();
@@ -11,17 +48,11 @@ int main() {
     GLFWmonitor* monitor = glfwGetPrimaryMonitor();
     const GLFWvidmode* mode = glfwGetVideoMode(monitor);
     
-    GLFWwindow* window = glfwCreateWindow(mode->width, mode->height, "Borderless", NULL, NULL);
-    glfwSetWindowPos(window, 0, 0);
+    GLFWwindow* window = glfwCreateWindow(600, 400, "Borderless", NULL, NULL);
+    glfwSetWindowPos(window, (mode->width - 600) / 2, (mode->height - 400) / 2);
 
-    //X11 Display and Window
-    Display* display = glfwGetX11Display(); //connection to the X server
-    Window xwin = glfwGetX11Window(window); // Get the X11 window ID
-
-    //what is an atom?
-    //In X11, an atom is a unique identifier for a string. 
-    //Atoms are used to represent properties, types, and other data in the X Window System. 
-    //They allow applications to communicate and share information about windows and their attributes.
+    Display* display = glfwGetX11Display();
+    Window xwin = glfwGetX11Window(window);
 
     Atom wmType = XInternAtom(display, "_NET_WM_WINDOW_TYPE", False);
     Atom wmTypeDesktop = XInternAtom(display, "_NET_WM_WINDOW_TYPE_DESKTOP", False);
@@ -39,26 +70,16 @@ int main() {
     XLowerWindow(display, xwin);
     XFlush(display);
 
-    glfwMakeContextCurrent(window);
+    std::thread audio(audioThread);
+    std::thread render(renderThread, window);
     
-    float angle = 0;
     while (!glfwWindowShouldClose(window)) {
-        glClear(GL_COLOR_BUFFER_BIT);
-        
-        glLoadIdentity();
-        glRotatef(angle, 0, 0, 1);
-        
-        glBegin(GL_TRIANGLES);
-        glColor3f(1, 0, 0); glVertex2f(0, 0.5);
-        glColor3f(0, 1, 0); glVertex2f(-0.5, -0.5);
-        glColor3f(0, 0, 1); glVertex2f(0.5, -0.5);
-        glEnd();
-        
-        angle += 1;
-        
-        glfwSwapBuffers(window);
         glfwPollEvents();
     }
+    
+    running = false;
+    audio.join();
+    render.join();
     
     glfwTerminate();
     return 0;
