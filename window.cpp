@@ -3,7 +3,12 @@
 int main() {
     glfwInit();
     glfwWindowHint(GLFW_DECORATED, GLFW_FALSE);
-    GLFWwindow* window = glfwCreateWindow(800, 600, "Borderless", NULL, NULL);
+    
+    GLFWmonitor* monitor = glfwGetPrimaryMonitor();
+    const GLFWvidmode* mode = glfwGetVideoMode(monitor);
+    
+    GLFWwindow* window = glfwCreateWindow(mode->width, mode->height, "Borderless", NULL, NULL);
+    glfwSetWindowPos(window, 0, 0);
     glfwMakeContextCurrent(window);
     
     float angle = 0;
