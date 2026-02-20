@@ -71,12 +71,9 @@ void renderThread(GLFWwindow* window) {
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);  //transparent background
     
-    // Triangle vertices with colors
-    float vertices[] = {
-         0.0f,  0.5f, 0.0f,  1.0f, 0.0f, 0.0f,  // top, red
-        -0.5f, -0.5f, 0.0f,  0.0f, 1.0f, 0.0f,  // bottom left, green
-         0.5f, -0.5f, 0.0f,  0.0f, 0.0f, 1.0f   // bottom right, blue
-    };
+        // Simple visualizer: animated line strip (no audio input)
+        const int POINTS = 256;
+        std::vector<float> vertices(POINTS * 6, 0.0f); // pos(3) + color(3)
     
     GLuint VAO, VBO;                            //vertex array object and vertex buffer object
     glGenVertexArrays(1, &VAO);                 //generate vertex array object
@@ -84,7 +81,7 @@ void renderThread(GLFWwindow* window) {
     
     glBindVertexArray(VAO);                                                              //bind vertex array object
     glBindBuffer(GL_ARRAY_BUFFER, VBO);                                                  //bind vertex buffer object
-    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);           //upload vertex data to GPU
+    glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(float), vertices.data(), GL_DYNAMIC_DRAW);           //upload vertex data to GPU
     
     // Position attribute
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 6 * sizeof(float), (void*)0);        //set vertex attribute pointer for position data
@@ -95,7 +92,7 @@ void renderThread(GLFWwindow* window) {
     
     GLuint shader = createShaderProgram("shaders/vertex.glsl", "shaders/fragment.glsl"); //create shader program from vertex and fragment shader files
     
-    float angle = 0;
+    float phase = 0.0f;                      //phase for animating the waveform
     float lastTime = glfwGetTime();          //track time for animation
     int frameCount = 0;
     float fpsTimer = 0.0f;
@@ -118,24 +115,36 @@ void renderThread(GLFWwindow* window) {
         
         glUseProgram(shader);
         
-        // Create transformation matrices
-        float model[16] = {
-            cosf(angle), -sinf(angle), 0, 0,
-            sinf(angle),  cosf(angle), 0, 0,
-            0, 0, 1, 0,
-            0, 0, 0, 1
-        };
-        float view[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
-        float projection[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};
+        // Create transformation matrices (no rotation)
+        float model[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};         //identity model matrix (no transformations)
+        float view[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};          //identity view matrix (no camera transformations)
+        float projection[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1};    //identity projection matrix (no perspective, orthographic)
         
         glUniformMatrix4fv(glGetUniformLocation(shader, "model"), 1, GL_FALSE, model);              //set model transformation matrix in shader
         glUniformMatrix4fv(glGetUniformLocation(shader, "view"), 1, GL_FALSE, view);                //set view transformation matrix in shader
         glUniformMatrix4fv(glGetUniformLocation(shader, "projection"), 1, GL_FALSE, projection);    //set projection transformation matrix in shader
         
+        // Build a simple waveform-like line using a sine wave
+        for (int i = 0; i < POINTS; i++) {
+            float x = (static_cast<float>(i) / (POINTS - 1)) * 2.0f - 1.0f;
+            float y = 0.25f * sinf((x * 6.2831853f) + phase);
+            int base = i * 6;
+            vertices[base + 0] = x;
+            vertices[base + 1] = y;
+            vertices[base + 2] = 0.0f;
+            // simple color gradient
+            vertices[base + 3] = 0.2f + 0.8f * (static_cast<float>(i) / (POINTS - 1));
+            vertices[base + 4] = 0.6f;
+            vertices[base + 5] = 1.0f;
+        }
+
+        glBindBuffer(GL_ARRAY_BUFFER, VBO);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, vertices.size() * sizeof(float), vertices.data());
+
         glBindVertexArray(VAO);                     //bind vertex array object for drawing
-        glDrawArrays(GL_TRIANGLES, 0, 3);           //draw triangle using vertex data
+        glDrawArrays(GL_LINE_STRIP, 0, POINTS);     //draw line strip visualizer
         
-        angle += deltaTime * 2.0f;              //increment rotation angle based on time for smooth animation
+        phase += deltaTime * 2.0f;              //increment phase for animation
         
         glfwSwapBuffers(window);
     }
