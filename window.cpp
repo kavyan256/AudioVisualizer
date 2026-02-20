@@ -260,3 +260,4 @@ int main() {
 }
 
 // g++ window.cpp -lglfw -lGL -lX11 -lGLEW
+// g++ window.cpp -lglfw -lGL -lGLEW -lX11 -lpthread -lpulse-simple -lpulse -o window
